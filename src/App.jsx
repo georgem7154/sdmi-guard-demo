@@ -8,91 +8,170 @@ function RoadScene({ incident, stopped }) {
     const el = host.current
     if (!el) return
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#080e19')
-    scene.fog = new THREE.Fog('#080e19', 24, 110)
-    const camera = new THREE.PerspectiveCamera(55, el.clientWidth / el.clientHeight, .1, 180)
-    camera.position.set(0, 5.3, 12.8)
-    camera.lookAt(0, 1.0, -8)
+    scene.background = new THREE.Color('#070d17')
+    scene.fog = new THREE.FogExp2('#070d17', .012)
+    const camera = new THREE.PerspectiveCamera(48, el.clientWidth / el.clientHeight, .1, 180)
+    camera.position.set(8.5, 7.2, 17)
+    camera.lookAt(0, 1.0, -11)
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8))
     renderer.setSize(el.clientWidth, el.clientHeight)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
     el.appendChild(renderer.domElement)
-    scene.add(new THREE.HemisphereLight(0x9ab8df, 0x111722, 1.4))
-    const moon = new THREE.DirectionalLight(0x8bb8ff, 2.2)
-    moon.position.set(-8, 14, 5); moon.castShadow = true; scene.add(moon)
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x171d28, roughness: .92 })
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(15, 150), roadMat)
-    road.rotation.x = -Math.PI / 2; road.position.z = -48; road.receiveShadow = true; scene.add(road)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), new THREE.MeshStandardMaterial({color:0x0b1420, roughness:1}))
-    ground.rotation.x=-Math.PI/2; ground.position.y=-.08; ground.position.z=-40; scene.add(ground)
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0x8192a9 })
-    const dashes = []
-    for (let z=-112; z<18; z+=8) for (const x of [-2.45,2.45]) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(.09,.025,3.4), lineMat)
-      dash.position.set(x,.025,z); scene.add(dash); dashes.push(dash)
+    scene.add(new THREE.HemisphereLight(0xa9c9e8, 0x17202b, 2))
+    const key = new THREE.DirectionalLight(0xffe2c1, 3.2)
+    key.position.set(-7, 13, 8); key.castShadow = true; scene.add(key)
+    const fill = new THREE.PointLight(0x4e9fff, 55, 36)
+    fill.position.set(5, 6, -13); scene.add(fill)
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(19, 150), new THREE.MeshStandardMaterial({color:0x202a36,roughness:.94}))
+    road.rotation.x=-Math.PI/2; road.position.set(0,-.08,-48); road.receiveShadow=true; scene.add(road)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x080f19,roughness:1}))
+    ground.rotation.x=-Math.PI/2;ground.position.set(0,-.16,-45);scene.add(ground)
+    const laneMat = new THREE.MeshBasicMaterial({color:0x9eb0c0})
+    const dashes=[]
+    for(let z=-115;z<20;z+=7) for(const x of [-3.05,3.05]){
+      const d=new THREE.Mesh(new THREE.BoxGeometry(.11,.025,2.8),laneMat);d.position.set(x,.015,z);scene.add(d);dashes.push(d)
     }
-    const edgeMat = new THREE.MeshBasicMaterial({color:0x3c668a})
-    for (const x of [-6.8,6.8]) { const edge=new THREE.Mesh(new THREE.BoxGeometry(.07,.035,150),edgeMat); edge.position.set(x,.03,-48); scene.add(edge) }
-    const posts=[]
-    for(let z=-105;z<15;z+=12) for(const x of [-8,8]) {
-      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,2.8,8),new THREE.MeshStandardMaterial({color:0x39495d}))
-      pole.position.set(x,1.4,z); scene.add(pole)
-      const lamp=new THREE.Mesh(new THREE.SphereGeometry(.14,12,8),new THREE.MeshBasicMaterial({color:0x8bd6ff}))
-      lamp.position.set(x,2.85,z); scene.add(lamp)
-      const glow=new THREE.PointLight(0x397eb2,.7,9); glow.position.set(x,2.7,z); scene.add(glow)
-      posts.push({pole,lamp,glow,z})
+    for(const x of [-8.8,8.8]){
+      const edge=new THREE.Mesh(new THREE.BoxGeometry(.08,.035,150),new THREE.MeshBasicMaterial({color:0x347ca1}));edge.position.set(x,.02,-48);scene.add(edge)
     }
-    // Distant skyline silhouettes
-    for(let i=0;i<34;i++){
-      const h=2+Math.random()*8, w=1.2+Math.random()*2.8
-      const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,2+Math.random()*3),new THREE.MeshStandardMaterial({color: i%3===0?0x14283a:0x101b2a,roughness:1}))
-      b.position.set((i%2?1:-1)*(13+Math.random()*18),h/2-0.1,-22-Math.random()*75); scene.add(b)
+    const lampPosts=[]
+    for(let z=-100;z<15;z+=13) for(const x of [-10,10]){
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,3.2,8),new THREE.MeshStandardMaterial({color:0x4b5b6b}))
+      pole.position.set(x,1.6,z);scene.add(pole)
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),new THREE.MeshBasicMaterial({color:0x8bdcff}))
+      bulb.position.set(x,3.2,z);scene.add(bulb)
+      const glow=new THREE.PointLight(0x4d9dff,1.7,10);glow.position.set(x,3,z);scene.add(glow)
+      lampPosts.push({pole,bulb,glow,z})
     }
-    // Hero vehicle, positioned ahead of the camera
-    const car = new THREE.Group()
-    const bodyMat = new THREE.MeshStandardMaterial({color:0x182c40,metalness:.72,roughness:.28})
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.25),bodyMat); body.position.y=.75; body.castShadow=true; car.add(body)
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55,.72,1.85),new THREE.MeshStandardMaterial({color:0x172a3b,metalness:.45,roughness:.2}))
-    cabin.position.set(0,1.35,-.25); cabin.castShadow=true; car.add(cabin)
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.43,.52,.045),new THREE.MeshBasicMaterial({color:0x5b91b2,transparent:true,opacity:.55}))
-    windshield.position.set(0,1.42,.7); car.add(windshield)
-    const wheelMat=new THREE.MeshStandardMaterial({color:0x080b10,roughness:.8})
-    for(const x of [-1.02,1.02]) for(const z of [-1.35,1.35]){
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,20),wheelMat)
-      wheel.rotation.z=Math.PI/2; wheel.position.set(x,.42,z); car.add(wheel)
+    // City silhouettes and atmospheric lights
+    for(let i=0;i<40;i++){
+      const h=3+Math.random()*9,w=1.2+Math.random()*3
+      const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,2+Math.random()*3),new THREE.MeshStandardMaterial({color:i%3?0x142536:0x1b3042,roughness:1}))
+      b.position.set((i%2?1:-1)*(13+Math.random()*16),h/2,-20-Math.random()*85);scene.add(b)
+      if(i%3===0){const win=new THREE.PointLight(0x2f80bb,.5,7);win.position.set(b.position.x,h*.65,b.position.z);scene.add(win)}
     }
-    const tailMat=new THREE.MeshBasicMaterial({color:0xff334b})
-    for(const x of [-.72,.72]) {const tail=new THREE.Mesh(new THREE.BoxGeometry(.36,.13,.05),tailMat);tail.position.set(x,.82,2.14);car.add(tail)}
-    car.position.set(0,0,3); scene.add(car)
-    // distant vehicle / hazard cue
-    const other = new THREE.Group()
-    const ob=new THREE.Mesh(new THREE.BoxGeometry(1.8,.6,3.2),new THREE.MeshStandardMaterial({color:0x5b6673,metalness:.45,roughness:.4}));ob.position.y=.65;other.add(ob)
-    const oc=new THREE.Mesh(new THREE.BoxGeometry(1.3,.55,1.3),new THREE.MeshStandardMaterial({color:0x263849}));oc.position.y=1.18;other.add(oc)
-    other.position.set(incident?1.15:0,0,-24);scene.add(other)
-    const stars=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:0x8fb6d9,size:.12}))
-    const pts=[];for(let i=0;i<240;i++)pts.push((Math.random()-.5)*100,Math.random()*28+3,-Math.random()*110)
-    stars.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));scene.add(stars)
-    let frame=0, raf
+    const mat=(color,metalness=.25,roughness=.42,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra})
+    const wheelMat=mat(0x090c11,.05,.9), rubber=mat(0x15191e,.05,.9)
+    function makeCar(color, withDriver=true){
+      const g=new THREE.Group()
+      const paint=mat(color,.72,.25), glass=mat(0x4d839f,.55,.16,{transparent:true,opacity:.42}), dark=mat(0x101c29,.45,.3)
+      const lower=new THREE.Mesh(new THREE.BoxGeometry(2.15,.48,4.45),paint);lower.position.y=.67;lower.castShadow=true;g.add(lower)
+      const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.15),paint);hood.position.set(0,.98,-1.48);g.add(hood)
+      const trunk=new THREE.Mesh(new THREE.BoxGeometry(2.05,.2,.75),paint);trunk.position.set(0,.96,1.72);g.add(trunk)
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.88,2.15),dark);cabin.position.set(0,1.35,-.05);cabin.castShadow=true;g.add(cabin)
+      const wind=new THREE.Mesh(new THREE.BoxGeometry(1.58,.67,.035),glass);wind.position.set(0,1.42,-1.14);wind.rotation.x=-.12;g.add(wind)
+      const rearGlass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.63,.035),glass);rearGlass.position.set(0,1.42,1.02);rearGlass.rotation.x=.12;g.add(rearGlass)
+      for(const x of [-.88,.88]) for(const z of [-.12]){
+        const side=new THREE.Mesh(new THREE.BoxGeometry(.035,.62,1.65),glass);side.position.set(x,1.42,z);g.add(side)
+      }
+      for(const x of [-1.08,1.08]) for(const z of [-1.42,1.42]){
+        const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.24,24),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);w.castShadow=true;g.add(w)
+        const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.25,16),mat(0x8996a3,.8,.22));hub.rotation.z=Math.PI/2;hub.position.copy(w.position);g.add(hub)
+      }
+      for(const x of [-.72,.72]){
+        const head=new THREE.Mesh(new THREE.BoxGeometry(.42,.16,.05),new THREE.MeshBasicMaterial({color:0xd9f5ff}));head.position.set(x,.84,-2.24);g.add(head)
+        const tail=new THREE.Mesh(new THREE.BoxGeometry(.4,.16,.05),new THREE.MeshBasicMaterial({color:0xff263f}));tail.position.set(x,.84,2.24);g.add(tail)
+      }
+      // A seated, articulated 3D driver is visible through the glass.
+      if(withDriver){
+        const person=new THREE.Group()
+        const skin=mat(0xc88f6b,.05,.8),shirt=mat(0x253f58,.12,.72),pants=mat(0x18212d,.05,.85)
+        const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.48,5,10),shirt);torso.position.set(0,1.28,.18);torso.rotation.x=-.16;person.add(torso)
+        const head=new THREE.Mesh(new THREE.SphereGeometry(.22,20,16),skin);head.position.set(0,1.79,-.02);person.add(head)
+        const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,16,10,0,Math.PI*2,0,Math.PI*.48),mat(0x20232b));hair.position.set(0,1.84,-.035);person.add(hair)
+        const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.16,10),skin);neck.position.set(0,1.56,-.01);person.add(neck)
+        for(const s of [-1,1]){
+          const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),shirt);arm.position.set(s*.34,1.37,-.34);arm.rotation.x=-1.0;arm.rotation.z=s*.22;person.add(arm)
+          const hand=new THREE.Mesh(new THREE.SphereGeometry(.095,12,10),skin);hand.position.set(s*.31,1.16,-.62);person.add(hand)
+          const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,4,8),pants);leg.position.set(s*.17,.83,.48);leg.rotation.x=1.12;person.add(leg)
+        }
+        person.position.z=-.05;g.add(person)
+        const wheel=new THREE.Mesh(new THREE.TorusGeometry(.28,.045,8,24),mat(0x111820));wheel.position.set(0,1.12,-.66);wheel.rotation.x=.28;g.add(wheel)
+      }
+      g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})
+      return g
+    }
+    const hero=makeCar(0x087c91,true);hero.position.set(-1.25,0,-12);scene.add(hero)
+    const other=makeCar(0xb54b3c,false);other.position.set(1.35,0,-24);scene.add(other)
+    const traffic=[]
+    for(const cfg of [{x:-4.9,z:-37,c:0xc4cbd2},{x:4.9,z:-48,c:0x4b6e9a},{x:-4.9,z:-63,c:0x7d8994}]){
+      const c=makeCar(cfg.c,false);c.scale.setScalar(.82);c.position.set(cfg.x,0,cfg.z);scene.add(c);traffic.push(c)
+    }
+    // Smoke, sparks and fragments are real animated 3D particles, activated by the crash event.
+    const smokeCount=150, smokePositions=new Float32Array(smokeCount*3), smokeSizes=new Float32Array(smokeCount)
+    const smokeGeo=new THREE.BufferGeometry();smokeGeo.setAttribute('position',new THREE.BufferAttribute(smokePositions,3))
+    const smoke=new THREE.Points(smokeGeo,new THREE.PointsMaterial({color:0x9aa6b1,size:.68,transparent:true,opacity:.0,depthWrite:false,sizeAttenuation:true}));scene.add(smoke)
+    const sparkCount=100,sparkPositions=new Float32Array(sparkCount*3)
+    const sparkGeo=new THREE.BufferGeometry();sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPositions,3))
+    const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffb35b,size:.16,transparent:true,opacity:0,depthWrite:false}));scene.add(sparks)
+    const fragments=[]
+    for(let i=0;i<22;i++){
+      const shard=new THREE.Mesh(new THREE.BoxGeometry(.12+Math.random()*.18,.08+Math.random()*.13,.1+Math.random()*.2),mat(i%2?0x9daab5:0x26323d,.45,.45))
+      shard.visible=false;scene.add(shard);fragments.push(shard)
+    }
+    const flash=new THREE.PointLight(0xffa65c,0,22);flash.position.set(0,1.5,-17);scene.add(flash)
+    const stars=[]
+    for(let i=0;i<260;i++)stars.push((Math.random()-.5)*120,Math.random()*28+4,-Math.random()*120)
+    const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.Float32BufferAttribute(stars,3))
+    scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0x9bc9e8,size:.1})))
+    let raf, frame=0, crashStarted=0
+    const clock=new THREE.Clock()
     const resize=()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)}
     window.addEventListener('resize',resize)
     const animate=()=>{
-      raf=requestAnimationFrame(animate); frame+=1
-      if(!stopped){dashes.forEach(d=>{d.position.z+=.16;if(d.position.z>12)d.position.z=-112})}
-      posts.forEach(p=>{if(!stopped){p.z+=.16;if(p.z>15)p.z=-105;p.pole.position.z=p.z;p.lamp.position.z=p.z;p.glow.position.z=p.z}})
-      car.position.x += ((incident?-.12:0)-car.position.x)*.018
-      other.position.x += ((incident?1.15:0)-other.position.x)*.025
-      if(incident){other.position.z=-18+Math.sin(frame*.035)*.3}
+      raf=requestAnimationFrame(animate);frame++;const t=clock.getElapsedTime()
+      const crashT=incident?Math.max(0,t):0
+      // Traffic advances toward the viewer until the event is triggered.
+      if(!stopped&&!incident){dashes.forEach(d=>{d.position.z+=.13;if(d.position.z>18)d.position.z=-115})}
+      lampPosts.forEach(p=>{if(!stopped&&!incident){p.z+=.13;if(p.z>18)p.z=-100;p.pole.position.z=p.z;p.bulb.position.z=p.z;p.glow.position.z=p.z}})
+      traffic.forEach((c,i)=>{if(!stopped&&!incident)c.position.z+=.08+i*.018})
+      // Two detailed vehicles converge, impact, recoil and settle into a wrecked position.
+      if(incident){
+        const approach=Math.min(crashT/1.6,1)
+        hero.position.x=-1.25+approach*.72
+        other.position.x=1.35-approach*.72
+        if(crashT>1.6){
+          const hit=crashT-1.6
+          const recoil=Math.min(hit*1.8,1)
+          hero.rotation.y=Math.sin(hit*10)*.045
+          other.rotation.y=-Math.sin(hit*9)*.06
+          hero.position.x=-.53-recoil*.18
+          other.position.x=.63+recoil*.2
+          hero.position.z=-12+Math.min(hit*.22,.5)
+          other.position.z=-24+Math.min(hit*.4,1.2)
+          flash.intensity=hit<.25?85*(1-hit/.25):Math.max(0,4-hit)*2
+          const impact=hit<.25?1:Math.max(0,1-(hit-.25)/4)
+          smoke.material.opacity=.68*impact
+          sparks.material.opacity=hit<.8?1-hit/0.8:0
+          for(let i=0;i<smokeCount;i++){
+            const a=i*2.399, r=.12+((i*37)%100)/100*2.4, rise=((t*1.1+i*.17)%5)
+            smokePositions[i*3]=.05+Math.cos(a)*r
+            smokePositions[i*3+1]=1.1+rise
+            smokePositions[i*3+2]=-17+Math.sin(a)*r*.65
+          }
+          smokeGeo.attributes.position.needsUpdate=true
+          for(let i=0;i<sparkCount;i++){
+            const a=i*2.4, speed=.5+(i%11)*.16, age=(hit*2.4+i*.037)%1.5
+            sparkPositions[i*3]=Math.cos(a)*age*speed
+            sparkPositions[i*3+1]=1+Math.abs(Math.sin(a))*age*speed*1.4-age*age*1.3
+            sparkPositions[i*3+2]=-17+Math.sin(a)*age*speed
+          }
+          sparkGeo.attributes.position.needsUpdate=true
+          fragments.forEach((p,i)=>{p.visible=hit>.03;p.position.set(Math.sin(i*8)*Math.min(hit,1)*1.7, .55+Math.abs(Math.cos(i*4))*Math.min(hit,1)*1.3, -17+Math.cos(i*7)*Math.min(hit,1)*1.8);p.rotation.set(hit*i*.7,hit*i,hit*i*.4)})
+        }
+      }
+      if(stopped){hero.position.x=-1.25;other.position.x=1.35}
       renderer.render(scene,camera)
     }
     animate()
     return ()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);renderer.dispose();el.removeChild(renderer.domElement)}
   },[incident,stopped])
-  return <div className="road-scene" ref={host}><div className="scene-vignette"/><div className="scene-label"><span className="live-dot"/>{stopped?'VEHICLE SECURED':incident?'HAZARD DETECTED':'LIVE ROAD VIEW'}</div><div className="scene-bottom"><span>CAM 01 · FORWARD ROAD</span><span>SIMULATION ENVIRONMENT</span></div></div>
+  return <div className="road-scene" ref={host}><div className="scene-vignette"/><div className="scene-label"><span className="live-dot"/>{stopped?'VEHICLE SECURED':incident?'COLLISION SEQUENCE · 3D':'LIVE 3D TRAFFIC SIMULATION'}</div><div className="scene-bottom"><span>3D DRIVER + MULTI-VEHICLE SCENE</span><span>SIMULATED CRASH · SMOKE · SPARKS</span></div></div>
 }
-
 function Waveform({ alert }) {
   const [phase,setPhase]=useState(0)
   useEffect(()=>{const t=setInterval(()=>setPhase(p=>p+1),70);return()=>clearInterval(t)},[])
