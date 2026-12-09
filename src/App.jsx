@@ -101,7 +101,7 @@ function buildRoadScene(host, isMonitor = false) {
   scene.background = new THREE.Color(isMonitor ? 0x081321 : 0x050b14)
   scene.fog = new THREE.Fog(0x07101c, 28, 118)
   const camera = new THREE.PerspectiveCamera(isMonitor ? 43 : 46, host.clientWidth / host.clientHeight, .1, 180)
-  if (isMonitor) { camera.position.set(0, 2.05, -3.5); camera.lookAt(0, 1.38, .15) }
+  if (isMonitor) { camera.position.set(-.38, 1.78, 1.35); camera.lookAt(-.48, 1.45, 3.65) }
   else { camera.position.set(0, 8.2, 17.5); camera.lookAt(0, .5, -25) }
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7))
@@ -151,7 +151,7 @@ function buildRoadScene(host, isMonitor = false) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(width,h,5.4), new THREE.MeshStandardMaterial({ color: i%3===0?0x111b2a:0x0b1421, roughness: 1 }))
     b.position.set(side*(11.8+(i%3)*2),h/2-.12,z); scene.add(b); blocks.push(b)
   }
-  const car = makeCar({ color: 0x080d14, occupants: !isMonitor })
+  const car = makeCar({ color: 0x080d14, occupants: true })
   car.position.set(0,0,4.1); scene.add(car)
   const traffic = []
   if (!isMonitor) {
@@ -163,6 +163,11 @@ function buildRoadScene(host, isMonitor = false) {
     const dash = new THREE.Mesh(new THREE.BoxGeometry(2.7,.34,.6), new THREE.MeshStandardMaterial({ color: 0x101a27, roughness: .7 }))
     dash.position.set(0,.75,-1.65); scene.add(dash)
   }
+  const dustPositions = new Float32Array(90 * 3)
+  for (let i=0;i<90;i++) { dustPositions[i*3]=5.2+(Math.random()-.5)*2.4; dustPositions[i*3+1]=.12+Math.random()*1.7; dustPositions[i*3+2]=3.8+(Math.random()-.5)*5 }
+  const dustGeometry = new THREE.BufferGeometry(); dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3))
+  const dust = new THREE.Points(dustGeometry,new THREE.PointsMaterial({color:0xb7a58e,size:.075,transparent:true,opacity:.75,sizeAttenuation:true}))
+  dust.visible = false; scene.add(dust)
   let raf, start = performance.now(), last = start
   const resize = () => { camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(host.clientWidth, host.clientHeight) }
   window.addEventListener('resize', resize)
@@ -182,23 +187,26 @@ function buildRoadScene(host, isMonitor = false) {
       }
       if (run.mode === 'unprotected') {
         const drift = THREE.MathUtils.smoothstep(e,3.4,6.4)
-        car.position.x = drift*5.65
-        car.rotation.y = drift*.16
-        car.position.z = 4.1 + drift*.65
+        car.position.x = drift*5.55
+        car.rotation.y = drift*.12
+        car.position.z = 4.1 + drift*.5
+        dust.visible = e > 5.1
+        dust.material.opacity = e > 5.1 ? Math.min(.8,(e-5.1)*.5) : 0
         if (car.userData.people?.[0]) {
           car.userData.people[0].userData.headPivot.rotation.x = e>2.4 ? Math.min((e-2.4)*.17,.62) : 0
           car.userData.people[0].userData.headPivot.rotation.z = e>2.4 ? Math.min((e-2.4)*.1,.34) : 0
           car.userData.people[0].userData.torso.rotation.x = e>2.4 ? -.12-Math.min((e-2.4)*.08,.28) : -.12
         }
       } else if (run.mode === 'protected') {
-        const stop = THREE.MathUtils.smoothstep(e,2.4,7)
         car.position.x = 0; car.position.z = 4.1
+        dust.visible = false
         car.rotation.y = 0
         if (car.userData.people?.[0]) {
           car.userData.people[0].userData.headPivot.rotation.x = e>1.5 ? .48 : 0
           car.userData.people[0].userData.headPivot.rotation.z = e>1.5 ? .22 : 0
         }
       } else {
+        dust.visible = false
         car.position.set(0,0,4.1); car.rotation.set(0,0,0)
         if (car.userData.people?.[0]) {
           car.userData.people[0].userData.headPivot.rotation.set(0,0,0)
@@ -217,7 +225,7 @@ function buildRoadScene(host, isMonitor = false) {
     renderer.render(scene,camera)
   }
   raf = requestAnimationFrame(animate)
-  return () => { cancelAnimationFrame(raf); window.removeEventListener('resize',resize); renderer.dispose(); host.removeChild(renderer.domElement) }
+  return () => { cancelAnimationFrame(raf); window.removeEventListener('resize',resize); dustGeometry.dispose(); dust.material.dispose(); renderer.dispose(); host.removeChild(renderer.domElement) }
 }
 
 function RoadScene() {
@@ -264,7 +272,7 @@ export default function App() {
   const active = mode !== 'idle'
   const protectedRun = mode === 'protected'
   const unprotectedRun = mode === 'unprotected'
-  const speed = mode === 'idle' ? 0 : unprotectedRun ? (elapsed<5.5?48:0) : elapsed<2.8?48:elapsed<4?35:elapsed<5?22:elapsed<6?10:0
+  const speed = mode === 'idle' ? 0 : unprotectedRun ? (elapsed<5.5?48:0) : elapsed<6.8?48:elapsed<7.4?35:elapsed<7.9?22:elapsed<8.2?10:0
   const heart = mode === 'idle' ? 72 : elapsed<2 ? 72 : unprotectedRun ? 121 : 117
   const inference = protectedRun && elapsed>=2.8
   useEffect(() => {
@@ -280,7 +288,7 @@ export default function App() {
     if (status) status.textContent = mode==='idle'?'READY FOR SIMULATION':unprotectedRun?(elapsed<5.5?'DRIVER INCAPACITATED':'SECONDARY COLLISION'):(elapsed<2.8?'DRIVER INCAPACITATED':elapsed<6?'AUTONOMOUS SAFE STOP':'VEHICLE SECURED')
     if (distance) distance.textContent = unprotectedRun&&elapsed>=5.5?'Barrier distance 0.0 m':'Barrier distance 4.5 m'
     if (bar) bar.style.width = unprotectedRun&&elapsed>=5.5?'100%':'0%'
-    if (alert) alert.style.display = protectedRun&&elapsed>=2.8&&elapsed<7?'block':'none'
+    if (alert) alert.style.display = protectedRun&&elapsed>=6.8&&elapsed<7?'block':'none'
   }, [mode,elapsed,speed,protectedRun,unprotectedRun])
   useEffect(() => {
     if (mode==='idle') return
@@ -328,7 +336,7 @@ export default function App() {
               <Stat label="YAW RATE" value={unprotectedRun&&elapsed>=5.5?'12.8':'-0.00'} unit="deg/s" alert={unprotectedRun&&elapsed>=5.5}/>
               <Stat label="JERK" value={unprotectedRun&&elapsed>=5.5?'8.42':'-0.00'} unit="m/s³" alert={unprotectedRun&&elapsed>=5.5}/>
               <Stat label="STEERING" value={unprotectedRun&&elapsed>=5.5?'34':'0'} unit="deg"/>
-              <Stat label="BRAKE" value={protectedRun&&elapsed>=2.8?'100':'0'} unit="%"/>
+              <Stat label="BRAKE" value={protectedRun&&elapsed>=6.8?'100':'0'} unit="%"/>
             </div>
           </div>
         </div>
@@ -365,6 +373,6 @@ export default function App() {
         <div className="audit-row"><div><i className="green-dot"/> <span><b>Cinematic scene ready</b><small>Physics and driver context initialized</small></span><time>00:00</time></div><div><i className={active?'red-dot':'green-dot'}/> <span><b>{active?'Driver state event':'System ready'}</b><small>{active?'Biometric anomaly · monitoring response':'Select a simulation to begin'}</small></span><time>{active?'00:0'+Math.floor(elapsed):'--:--'}</time></div><div><i className={inference?'red-dot':'green-dot'}/> <span><b>{inference?'Emergency intervention':'Waiting for inference'}</b><small>{inference?'Autonomous response decision':'No active hazard'}</small></span><time>{inference?'00:03':'--:--'}</time></div></div>
       </section>
     </div>
-    {modal&&<div className="modal-backdrop"><div className="result-modal"><button className="modal-close" onClick={()=>setModal(false)}>×</button><span className="eyebrow">DETERMINISTIC A/B RESULT</span><h2>Same emergency. A different ending.</h2><p>The biometric event and pre-intervention vehicle trace were identical. SDMI Guard was the only changed variable.</p><div className="comparison"><div className="comparison-card danger"><small>01 &nbsp; WITHOUT SDMI GUARD</small><b>Secondary collision</b><dl><dt>Outcome</dt><dd>Barrier impact</dd><dt>Impact speed</dt><dd>48 km/h</dd><dt>Occupants at risk</dt><dd>4 of 4</dd><dt>SOS</dt><dd>Not transmitted</dd></dl></div><div className="comparison-card safe"><small>02 &nbsp; WITH SDMI GUARD</small><b>Controlled safe stop</b><dl><dt>Outcome</dt><dd>Stopped 4.5 m before hazard</dd><dt>Intervention</dt><dd>Stage 3 · 99%</dd><dt>Occupants protected</dt><dd>4 of 4</dd><dt>eCall</dt><dd>Simulated SOS sent</dd></dl></div></div><div className="modal-tags"><span>1 · 12-lead ECG</span><span>2 · Driver frames</span><span>3 · Vehicle telemetry</span><span>REAL SDMI INFERENCE</span><span>SAFE STOP</span></div><button className="btn play replay" onClick={playFull}>REPLAY COMPARISON</button></div></div>}
+    {modal&&<div className="modal-backdrop"><div className="result-modal"><button className="modal-close" onClick={()=>setModal(false)}>×</button><span className="eyebrow">DETERMINISTIC A/B RESULT</span><h2>Same emergency. A different ending.</h2><p>The biometric event and pre-intervention vehicle trace were identical. SDMI Guard was the only changed variable.</p><div className="comparison"><div className="comparison-card danger"><small>01 &nbsp; WITHOUT SDMI GUARD</small><b>Secondary collision</b><dl><dt>Outcome</dt><dd>Barrier impact</dd><dt>Impact speed</dt><dd>48 km/h</dd><dt>Occupants at risk</dt><dd>4 of 4</dd><dt>SOS</dt><dd>Not transmitted</dd></dl></div><div className="comparison-card safe"><small>02 &nbsp; WITH SDMI GUARD</small><b>Controlled safe stop</b><dl><dt>Outcome</dt><dd>Stopped 4.5 m before hazard</dd><dt>Intervention</dt><dd>Stage 3 · 99%</dd><dt>Occupants protected</dt><dd>4 of 4</dd><dt>eCall</dt><dd>Simulated SOS sent</dd></dl></div></div><div className="modal-tags"><span>1 · 12-lead ECG</span><span>2 · Driver frames</span><span>3 · Vehicle telemetry</span><span>SIMULATED INFERENCE</span><span>SAFE STOP</span></div><button className="btn play replay" onClick={playFull}>REPLAY COMPARISON</button></div></div>}
   </main>
 }
