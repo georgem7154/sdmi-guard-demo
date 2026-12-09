@@ -96,7 +96,7 @@ function RoadScene({ incident, stopped }) {
       return g
     }
     const hero=makeCar(0x087c91,true);hero.position.set(-1.25,0,-12);scene.add(hero)
-    const other=makeCar(0xb54b3c,false);other.position.set(1.35,0,-24);scene.add(other)
+    const other=makeCar(0xb54b3c,false);other.position.set(1.35,0,-16);scene.add(other)
     const traffic=[]
     for(const cfg of [{x:-4.9,z:-37,c:0xc4cbd2},{x:4.9,z:-48,c:0x4b6e9a},{x:-4.9,z:-63,c:0x7d8994}]){
       const c=makeCar(cfg.c,false);c.scale.setScalar(.82);c.position.set(cfg.x,0,cfg.z);scene.add(c);traffic.push(c)
@@ -113,7 +113,7 @@ function RoadScene({ incident, stopped }) {
       const shard=new THREE.Mesh(new THREE.BoxGeometry(.12+Math.random()*.18,.08+Math.random()*.13,.1+Math.random()*.2),mat(i%2?0x9daab5:0x26323d,.45,.45))
       shard.visible=false;scene.add(shard);fragments.push(shard)
     }
-    const flash=new THREE.PointLight(0xffa65c,0,22);flash.position.set(0,1.5,-17);scene.add(flash)
+    const flash=new THREE.PointLight(0xffa65c,0,22);flash.position.set(0,1.5,-14);scene.add(flash)
     const stars=[]
     for(let i=0;i<260;i++)stars.push((Math.random()-.5)*120,Math.random()*28+4,-Math.random()*120)
     const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.Float32BufferAttribute(stars,3))
@@ -134,6 +134,8 @@ function RoadScene({ incident, stopped }) {
         const approach=Math.min(crashT/1.6,1)
         hero.position.x=-1.25+approach*.72
         other.position.x=1.35-approach*.72
+        hero.position.z=-12-approach*2
+        other.position.z=-16+approach*2
         if(crashT>1.6){
           const hit=crashT-1.6
           const recoil=Math.min(hit*1.8,1)
@@ -141,8 +143,8 @@ function RoadScene({ incident, stopped }) {
           other.rotation.y=-Math.sin(hit*9)*.06
           hero.position.x=-.53-recoil*.18
           other.position.x=.63+recoil*.2
-          hero.position.z=-12+Math.min(hit*.22,.5)
-          other.position.z=-24+Math.min(hit*.4,1.2)
+          hero.position.z=-14+Math.min(hit*.22,.5)
+          other.position.z=-14+Math.min(hit*.4,1.2)
           flash.intensity=hit<.25?85*(1-hit/.25):Math.max(0,4-hit)*2
           const impact=hit<.25?1:Math.max(0,1-(hit-.25)/4)
           smoke.material.opacity=.68*impact
@@ -158,10 +160,10 @@ function RoadScene({ incident, stopped }) {
             const a=i*2.4, speed=.5+(i%11)*.16, age=(hit*2.4+i*.037)%1.5
             sparkPositions[i*3]=Math.cos(a)*age*speed
             sparkPositions[i*3+1]=1+Math.abs(Math.sin(a))*age*speed*1.4-age*age*1.3
-            sparkPositions[i*3+2]=-17+Math.sin(a)*age*speed
+            sparkPositions[i*3+2]=-14+Math.sin(a)*age*speed
           }
           sparkGeo.attributes.position.needsUpdate=true
-          fragments.forEach((p,i)=>{p.visible=hit>.03;p.position.set(Math.sin(i*8)*Math.min(hit,1)*1.7, .55+Math.abs(Math.cos(i*4))*Math.min(hit,1)*1.3, -17+Math.cos(i*7)*Math.min(hit,1)*1.8);p.rotation.set(hit*i*.7,hit*i,hit*i*.4)})
+          fragments.forEach((p,i)=>{p.visible=hit>.03;p.position.set(Math.sin(i*8)*Math.min(hit,1)*1.7, .55+Math.abs(Math.cos(i*4))*Math.min(hit,1)*1.3, -14+Math.cos(i*7)*Math.min(hit,1)*1.8);p.rotation.set(hit*i*.7,hit*i,hit*i*.4)})
         }
       }
       if(stopped){hero.position.x=-1.25;other.position.x=1.35}
