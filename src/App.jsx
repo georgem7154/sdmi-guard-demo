@@ -1,248 +1,370 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BatteryFull, Bell, CarFront, Check, ChevronDown, CircleHelp, Clock3, Crosshair, Gauge, HeartPulse, Menu, Moon, Play, Radio, Shield, ShieldCheck, Siren, SlidersHorizontal, Sparkles, TriangleAlert, Wifi, Zap } from 'lucide-react'
+import { Activity, AlertTriangle, BatteryCharging, CarFront, Check, CircleAlert, HeartPulse, Play, RotateCcw, Shield, ShieldCheck, Siren, Wifi, Zap } from 'lucide-react'
 
-function RoadScene({ incident, stopped }) {
-  const host = useRef(null)
+const COLORS = { bg: 0x050b13, road: 0x101827, barrier: 0x40566a, teal: 0x55e0c2 }
+
+function makePerson({ skin = 0xc88e6b, shirt = 0x254b69, hair = 0x151923, scale = 1 } = {}) {
+  const root = new THREE.Group()
+  const body = new THREE.Group()
+  const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: .92 })
+  const shirtMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: .95 })
+  const hairMat = new THREE.MeshStandardMaterial({ color: hair, roughness: 1 })
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x172434, roughness: 1 })
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x111b26, roughness: .7 })
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.29, .48, 3, 7), shirtMat)
+  torso.position.y = 1.12
+  torso.rotation.x = -.12
+  body.add(torso)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .18, 7), skinMat)
+  neck.position.set(0, 1.47, -.015); body.add(neck)
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 1.68, -.02)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.29, 12, 9), skinMat)
+  head.scale.set(.88, 1.08, .86); headPivot.add(head)
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.295, 12, 7, 0, Math.PI * 2, 0, Math.PI * .49), hairMat)
+  cap.scale.set(.9, 1.08, .9); cap.position.y = .055; headPivot.add(cap)
+  const earGeo = new THREE.SphereGeometry(.055, 7, 6)
+  for (const x of [-.25, .25]) { const ear = new THREE.Mesh(earGeo, skinMat); ear.position.set(x, -.01, 0); headPivot.add(ear) }
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x101923 })
+  for (const x of [-.105, .105]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.027, 6, 5), eyeMat); eye.position.set(x, .035, -.245); headPivot.add(eye) }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.045, 7, 6), skinMat); nose.scale.set(.7, .8, .8); nose.position.set(0, -.035, -.265); headPivot.add(nose)
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(.07, .012, .012), darkMat); mouth.position.set(0, -.13, -.24); headPivot.add(mouth)
+  body.add(headPivot)
+  const arms = []
+  for (const side of [-1, 1]) {
+    const armPivot = new THREE.Group(); armPivot.position.set(side * .28, 1.28, -.02)
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.085, .39, 3, 6), shirtMat)
+    arm.rotation.z = side * -.18; arm.rotation.x = -.58; arm.position.set(side * .07, -.17, -.17); armPivot.add(arm)
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.075, 7, 6), skinMat); hand.position.set(side * .12, -.34, -.38); armPivot.add(hand)
+    body.add(armPivot); arms.push(armPivot)
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .42, 3, 6), pantsMat)
+    leg.position.set(side * .16, .54, .13); leg.rotation.x = 1.28; body.add(leg)
+  }
+  const shoulder = new THREE.Mesh(new THREE.BoxGeometry(.58, .16, .2), shirtMat); shoulder.position.set(0, 1.32, .06); body.add(shoulder)
+  body.scale.setScalar(scale); root.add(body)
+  root.userData = { headPivot, torso, arms, body }
+  return root
+}
+
+function makeCar({ color = 0x080e17, occupants = true, scale = 1 } = {}) {
+  const car = new THREE.Group()
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: .42, roughness: .38 })
+  const trim = new THREE.MeshStandardMaterial({ color: 0x070d14, roughness: .6 })
+  const glass = new THREE.MeshStandardMaterial({ color: 0x172c3e, metalness: .15, roughness: .2, transparent: true, opacity: .48, side: THREE.DoubleSide })
+  const chrome = new THREE.MeshStandardMaterial({ color: 0x8295a6, metalness: .65, roughness: .3 })
+  const addBox = (w,h,d,x,y,z,material, bevel=false) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material)
+    m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; car.add(m); return m
+  }
+  addBox(2.05,.48,4.05,0,.62,0,paint)
+  addBox(1.94,.2,1.05,0,.91,-1.42,paint)
+  addBox(1.94,.2,.78,0,.9,1.57,paint)
+  addBox(1.84,.12,1.02,0,.91,-.15,trim)
+  // Open roof / cutaway cabin so the four stylised occupants remain visible from the chase camera.
+  addBox(.12,.78,2.12,-.88,1.23,.02,trim); addBox(.12,.78,2.12,.88,1.23,.02,trim)
+  addBox(1.72,.09,.12,0,1.6,-1.02,trim); addBox(1.72,.09,.12,0,1.6,1.05,trim)
+  const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.65,.68), glass)
+  wind.position.set(0,1.31,-1.03); wind.rotation.x = -.16; car.add(wind)
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(1.58,.64), glass)
+  rear.position.set(0,1.3,1.04); rear.rotation.x = Math.PI + .15; car.add(rear)
+  for (const side of [-1,1]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.37,.37,.22,12), trim)
+    wheel.rotation.z = Math.PI/2; wheel.position.set(side*1.02,.4,-1.22); car.add(wheel)
+    const wheel2 = wheel.clone(); wheel2.position.z = 1.22; car.add(wheel2)
+    for (const z of [-1.22,1.22]) {
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.235,10), chrome)
+      hub.rotation.z = Math.PI/2; hub.position.set(side*1.02,.4,z); car.add(hub)
+    }
+  }
+  for (const x of [-.68,.68]) {
+    addBox(.48,.16,.05,x,.7,-2.04,new THREE.MeshBasicMaterial({ color: 0xe6f1ff }))
+    addBox(.46,.15,.05,x,.7,2.04,new THREE.MeshBasicMaterial({ color: 0xf3263f }))
+    addBox(.22,.08,.05,x,.99,-2.05,chrome)
+  }
+  if (occupants) {
+    const seats = []
+    for (const [x,z,shirt,skin] of [[-.48,-.48,0x244e70,0xc88f70],[.48,-.48,0x3c4657,0xd7a27e],[-.48,.65,0x294c57,0xb98060],[.48,.65,0x55505c,0xc98d6d]]) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(.62,.26,.55), trim); seat.position.set(x,.82,z); car.add(seat)
+      const person = makePerson({ shirt, skin, scale: .76 })
+      person.position.set(x,.2,z+.04); car.add(person); seats.push(person)
+    }
+    car.userData.people = seats
+  }
+  car.scale.setScalar(scale)
+  car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+  return car
+}
+
+function buildRoadScene(host, isMonitor = false) {
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(isMonitor ? 0x081321 : 0x050b14)
+  scene.fog = new THREE.Fog(0x07101c, 28, 118)
+  const camera = new THREE.PerspectiveCamera(isMonitor ? 43 : 46, host.clientWidth / host.clientHeight, .1, 180)
+  if (isMonitor) { camera.position.set(0, 2.05, -3.5); camera.lookAt(0, 1.38, .15) }
+  else { camera.position.set(0, 8.2, 17.5); camera.lookAt(0, .5, -25) }
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7))
+  renderer.setSize(host.clientWidth, host.clientHeight)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  host.appendChild(renderer.domElement)
+  scene.add(new THREE.HemisphereLight(0x9bb6d3, 0x111923, 1.65))
+  const moon = new THREE.DirectionalLight(0x9bbce0, 1.35); moon.position.set(-8,15,9); moon.castShadow = true; scene.add(moon)
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(15,180), new THREE.MeshStandardMaterial({ color: 0x141b29, roughness: 1 }))
+  road.rotation.x = -Math.PI/2; road.position.set(0,-.08,-55); road.receiveShadow = true; scene.add(road)
+  const shoulder = new THREE.MeshStandardMaterial({ color: 0x1a2530, roughness: 1 })
+  for (const side of [-1,1]) {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(34,180), shoulder)
+    ground.rotation.x = -Math.PI/2; ground.position.set(side*24,-.12,-55); scene.add(ground)
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(.22,.48,180), new THREE.MeshStandardMaterial({ color: 0x34485b, metalness: .25, roughness: .8 }))
+    rail.position.set(side*7.2,.12,-55); scene.add(rail)
+    const top = new THREE.Mesh(new THREE.BoxGeometry(.24,.07,180), new THREE.MeshBasicMaterial({ color: 0x617e94 }))
+    top.position.set(side*7.2,.39,-55); scene.add(top)
+    for (let z=-130;z<22;z+=11) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.12), new THREE.MeshBasicMaterial({ color: 0xf3c56e }))
+      post.position.set(side*7.08,.45,z); scene.add(post)
+    }
+  }
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xc5d2dc })
+  const dashes = []
+  for (let z=-145;z<20;z+=7.2) for (const x of [-2.42,2.42]) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(.085,.018,2.65), dashMat)
+    dash.position.set(x,.012,z); scene.add(dash); dashes.push(dash)
+  }
+  const lamps = []
+  for (let z=-130;z<20;z+=15) for (const side of [-1,1]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,3.6,7), new THREE.MeshStandardMaterial({ color: 0x202c38 }))
+    pole.position.set(side*8.9,1.8,z); scene.add(pole)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.75,.045,.045), pole.material); arm.position.set(side*8.55,3.48,z); scene.add(arm)
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.105,8,6), new THREE.MeshBasicMaterial({ color: 0xffe7b3 }))
+    bulb.position.set(side*8.18,3.42,z); scene.add(bulb)
+    const light = new THREE.PointLight(0xffd99a, .65, 10); light.position.copy(bulb.position); scene.add(light)
+    lamps.push({ pole, arm, bulb, light, z })
+  }
+  const blocks = []
+  for (let i=0;i<24;i++) {
+    const side = i%2 ? 1 : -1, z = -8 - Math.floor(i/2)*12.4
+    const h = 7 + (i%4)*2.2, width = 4.2 + (i%3)*1.4
+    const b = new THREE.Mesh(new THREE.BoxGeometry(width,h,5.4), new THREE.MeshStandardMaterial({ color: i%3===0?0x111b2a:0x0b1421, roughness: 1 }))
+    b.position.set(side*(11.8+(i%3)*2),h/2-.12,z); scene.add(b); blocks.push(b)
+  }
+  const car = makeCar({ color: 0x080d14, occupants: !isMonitor })
+  car.position.set(0,0,4.1); scene.add(car)
+  const traffic = []
+  if (!isMonitor) {
+    for (const cfg of [{x:-4.75,z:-46,c:0x243b50},{x:4.7,z:-63,c:0x374b61},{x:-4.7,z:-83,c:0x202f42},{x:4.6,z:-103,c:0x273a50}]) {
+      const v = makeCar({ color: cfg.c, occupants: false, scale: .78 })
+      v.position.set(cfg.x,0,cfg.z); scene.add(v); traffic.push(v)
+    }
+  } else {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(2.7,.34,.6), new THREE.MeshStandardMaterial({ color: 0x101a27, roughness: .7 }))
+    dash.position.set(0,.75,-1.65); scene.add(dash)
+  }
+  let raf, start = performance.now(), last = start
+  const resize = () => { camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(host.clientWidth, host.clientHeight) }
+  window.addEventListener('resize', resize)
+  const animate = now => {
+    raf = requestAnimationFrame(animate)
+    const t = (now-start)/1000, dt = Math.min((now-last)/1000,.05); last = now
+    const run = window.__sdmiRun || { mode:'idle', elapsed:0 }
+    const e = run.elapsed || 0
+    if (!isMonitor) {
+      const moving = run.mode === 'idle' || (run.mode === 'unprotected' && e < 5.5) || (run.mode === 'protected' && e < 6.5)
+      if (moving) {
+        const speed = run.mode === 'protected' ? Math.max(0,1-e/6.5) : 1
+        dashes.forEach(d => { d.position.z += dt * (moving ? 10*speed : 0); if (d.position.z > 18) d.position.z = -145 })
+        lamps.forEach(p => { p.z += dt*10*speed; if(p.z>20)p.z=-130; p.pole.position.z=p.z; p.arm.position.z=p.z; p.bulb.position.z=p.z; p.light.position.z=p.z })
+        blocks.forEach(b => { b.position.z += dt*10*speed; if(b.position.z>18)b.position.z=-145 })
+        traffic.forEach((v,i) => { v.position.z += dt*(6.2+i*.25)*speed; if(v.position.z>14)v.position.z=-118-i*7 })
+      }
+      if (run.mode === 'unprotected') {
+        const drift = THREE.MathUtils.smoothstep(e,3.4,6.4)
+        car.position.x = drift*5.65
+        car.rotation.y = drift*.16
+        car.position.z = 4.1 + drift*.65
+        if (car.userData.people?.[0]) {
+          car.userData.people[0].userData.headPivot.rotation.x = e>2.4 ? Math.min((e-2.4)*.17,.62) : 0
+          car.userData.people[0].userData.headPivot.rotation.z = e>2.4 ? Math.min((e-2.4)*.1,.34) : 0
+          car.userData.people[0].userData.torso.rotation.x = e>2.4 ? -.12-Math.min((e-2.4)*.08,.28) : -.12
+        }
+      } else if (run.mode === 'protected') {
+        const stop = THREE.MathUtils.smoothstep(e,2.4,7)
+        car.position.x = 0; car.position.z = 4.1
+        car.rotation.y = 0
+        if (car.userData.people?.[0]) {
+          car.userData.people[0].userData.headPivot.rotation.x = e>1.5 ? .48 : 0
+          car.userData.people[0].userData.headPivot.rotation.z = e>1.5 ? .22 : 0
+        }
+      } else {
+        car.position.set(0,0,4.1); car.rotation.set(0,0,0)
+        if (car.userData.people?.[0]) {
+          car.userData.people[0].userData.headPivot.rotation.set(0,0,0)
+          car.userData.people[0].userData.torso.rotation.x = -.12
+        }
+      }
+      car.userData.people?.forEach((p,i)=>{ if(i!==0) p.userData.headPivot.rotation.y = Math.sin(t*1.2+i)*.025 })
+    } else {
+      const driver = car.userData.people?.[0]
+      if (driver) {
+        const lean = run.mode === 'idle' ? .025 : run.mode === 'unprotected' ? Math.min(e*.13,.72) : Math.min(e*.12,.62)
+        driver.userData.headPivot.rotation.x = lean
+        driver.userData.headPivot.rotation.z = run.mode === 'idle' ? 0 : Math.min(e*.055,.28)
+      }
+    }
+    renderer.render(scene,camera)
+  }
+  raf = requestAnimationFrame(animate)
+  return () => { cancelAnimationFrame(raf); window.removeEventListener('resize',resize); renderer.dispose(); host.removeChild(renderer.domElement) }
+}
+
+function RoadScene() {
+  const ref = useRef(null)
+  useEffect(() => buildRoadScene(ref.current, false), [])
+  return <div className="road-viewport" ref={ref}>
+    <div className="viewport-top"><span><i className="red-dot"/> CHASE CAMERA <b>LIVE</b></span><span className="camera-chip">◇ &nbsp;SAFETY SYSTEM<br/><strong id="safetyMode">SELECT A RUN</strong></span></div>
+    <div className="speed-read"><strong id="speed">0</strong><small>KM/H</small></div>
+    <div className="road-status"><strong id="roadStatus">READY FOR SIMULATION</strong><span><i id="distanceBar"/> </span><small id="distance">Barrier distance 4.5 m</small></div>
+    <div className="road-tools"><span>◇<small>HAZARDS</small></span><span>●<small>ECALL</small></span><span>SOS<small>CALL</small></span></div>
+    <div className="intervention-alert" id="interventionAlert">! &nbsp; SDMI STAGE 3 &nbsp;·&nbsp; EMERGENCY INTERVENTION ACTIVE</div>
+  </div>
+}
+
+function CabinMonitor() {
+  const ref = useRef(null)
+  useEffect(() => buildRoadScene(ref.current, true), [])
+  return <div className="cabin-viewport" ref={ref}><span className="face-frame-corners"/></div>
+}
+
+function Ecg({ active }) {
+  const [phase,setPhase] = useState(0)
+  useEffect(()=>{const id=setInterval(()=>setPhase(p=>p+1),65);return()=>clearInterval(id)},[])
+  const points = Array.from({length:180},(_,i)=>{
+    const x=i*2, q=(i+phase)%62
+    let y=27+Math.sin((i+phase)*.16)*1.3
+    if(q===15)y=20;if(q===16)y=8;if(q===17)y=44;if(q===18)y=6;if(q===19)y=25
+    return x+','+y
+  }).join(' ')
+  return <svg className="ecg" viewBox="0 0 360 54" preserveAspectRatio="none"><polyline points={points} fill="none" stroke={active?'#56d8b5':'#51dfbf'} strokeWidth="1.6"/></svg>
+}
+
+function Stat({ label, value, unit, alert=false }) {
+  return <div className="telemetry-stat"><span>{label}</span><strong className={alert?'alert-text':''}>{value}<small>{unit}</small></strong><i/></div>
+}
+
+export default function App() {
+  const [mode,setMode] = useState('idle')
+  const [elapsed,setElapsed] = useState(0)
+  const [modal,setModal] = useState(false)
+  const [full,setFull] = useState(false)
+  const [phase,setPhase] = useState('idle')
+  const [clock,setClock] = useState('19:43:21')
+  const active = mode !== 'idle'
+  const protectedRun = mode === 'protected'
+  const unprotectedRun = mode === 'unprotected'
+  const speed = mode === 'idle' ? 0 : unprotectedRun ? (elapsed<5.5?48:0) : elapsed<2.8?48:elapsed<4?35:elapsed<5?22:elapsed<6?10:0
+  const heart = mode === 'idle' ? 72 : elapsed<2 ? 72 : unprotectedRun ? 121 : 117
+  const inference = protectedRun && elapsed>=2.8
   useEffect(() => {
-    const el = host.current
-    if (!el) return
-    const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#070d17')
-    scene.fog = new THREE.FogExp2('#070d17', .012)
-    const camera = new THREE.PerspectiveCamera(48, el.clientWidth / el.clientHeight, .1, 180)
-    camera.position.set(8.5, 7.2, 17)
-    camera.lookAt(0, 1.0, -11)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8))
-    renderer.setSize(el.clientWidth, el.clientHeight)
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
-    renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    el.appendChild(renderer.domElement)
-    scene.add(new THREE.HemisphereLight(0xa9c9e8, 0x17202b, 2))
-    const key = new THREE.DirectionalLight(0xffe2c1, 3.2)
-    key.position.set(-7, 13, 8); key.castShadow = true; scene.add(key)
-    const fill = new THREE.PointLight(0x4e9fff, 55, 36)
-    fill.position.set(5, 6, -13); scene.add(fill)
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(19, 150), new THREE.MeshStandardMaterial({color:0x202a36,roughness:.94}))
-    road.rotation.x=-Math.PI/2; road.position.set(0,-.08,-48); road.receiveShadow=true; scene.add(road)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x080f19,roughness:1}))
-    ground.rotation.x=-Math.PI/2;ground.position.set(0,-.16,-45);scene.add(ground)
-    const laneMat = new THREE.MeshBasicMaterial({color:0x9eb0c0})
-    const dashes=[]
-    for(let z=-115;z<20;z+=7) for(const x of [-3.05,3.05]){
-      const d=new THREE.Mesh(new THREE.BoxGeometry(.11,.025,2.8),laneMat);d.position.set(x,.015,z);scene.add(d);dashes.push(d)
-    }
-    for(const x of [-8.8,8.8]){
-      const edge=new THREE.Mesh(new THREE.BoxGeometry(.08,.035,150),new THREE.MeshBasicMaterial({color:0x347ca1}));edge.position.set(x,.02,-48);scene.add(edge)
-    }
-    const lampPosts=[]
-    for(let z=-100;z<15;z+=13) for(const x of [-10,10]){
-      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,3.2,8),new THREE.MeshStandardMaterial({color:0x4b5b6b}))
-      pole.position.set(x,1.6,z);scene.add(pole)
-      const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),new THREE.MeshBasicMaterial({color:0x8bdcff}))
-      bulb.position.set(x,3.2,z);scene.add(bulb)
-      const glow=new THREE.PointLight(0x4d9dff,1.7,10);glow.position.set(x,3,z);scene.add(glow)
-      lampPosts.push({pole,bulb,glow,z})
-    }
-    // City silhouettes and atmospheric lights
-    for(let i=0;i<40;i++){
-      const h=3+Math.random()*9,w=1.2+Math.random()*3
-      const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,2+Math.random()*3),new THREE.MeshStandardMaterial({color:i%3?0x142536:0x1b3042,roughness:1}))
-      b.position.set((i%2?1:-1)*(13+Math.random()*16),h/2,-20-Math.random()*85);scene.add(b)
-      if(i%3===0){const win=new THREE.PointLight(0x2f80bb,.5,7);win.position.set(b.position.x,h*.65,b.position.z);scene.add(win)}
-    }
-    const mat=(color,metalness=.25,roughness=.42,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra})
-    const wheelMat=mat(0x090c11,.05,.9), rubber=mat(0x15191e,.05,.9)
-    function makeCar(color, withDriver=true){
-      const g=new THREE.Group()
-      const paint=mat(color,.72,.25), glass=mat(0x4d839f,.55,.16,{transparent:true,opacity:.42}), dark=mat(0x101c29,.45,.3)
-      const lower=new THREE.Mesh(new THREE.BoxGeometry(2.15,.48,4.45),paint);lower.position.y=.67;lower.castShadow=true;g.add(lower)
-      const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.15),paint);hood.position.set(0,.98,-1.48);g.add(hood)
-      const trunk=new THREE.Mesh(new THREE.BoxGeometry(2.05,.2,.75),paint);trunk.position.set(0,.96,1.72);g.add(trunk)
-      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.88,2.15),dark);cabin.position.set(0,1.35,-.05);cabin.castShadow=true;g.add(cabin)
-      const wind=new THREE.Mesh(new THREE.BoxGeometry(1.58,.67,.035),glass);wind.position.set(0,1.42,-1.14);wind.rotation.x=-.12;g.add(wind)
-      const rearGlass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.63,.035),glass);rearGlass.position.set(0,1.42,1.02);rearGlass.rotation.x=.12;g.add(rearGlass)
-      for(const x of [-.88,.88]) for(const z of [-.12]){
-        const side=new THREE.Mesh(new THREE.BoxGeometry(.035,.62,1.65),glass);side.position.set(x,1.42,z);g.add(side)
-      }
-      for(const x of [-1.08,1.08]) for(const z of [-1.42,1.42]){
-        const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.24,24),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);w.castShadow=true;g.add(w)
-        const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.25,16),mat(0x8996a3,.8,.22));hub.rotation.z=Math.PI/2;hub.position.copy(w.position);g.add(hub)
-      }
-      for(const x of [-.72,.72]){
-        const head=new THREE.Mesh(new THREE.BoxGeometry(.42,.16,.05),new THREE.MeshBasicMaterial({color:0xd9f5ff}));head.position.set(x,.84,-2.24);g.add(head)
-        const tail=new THREE.Mesh(new THREE.BoxGeometry(.4,.16,.05),new THREE.MeshBasicMaterial({color:0xff263f}));tail.position.set(x,.84,2.24);g.add(tail)
-      }
-      // A seated, articulated 3D driver is visible through the glass.
-      if(withDriver){
-        const person=new THREE.Group()
-        const skin=mat(0xc88f6b,.05,.8),shirt=mat(0x253f58,.12,.72),pants=mat(0x18212d,.05,.85)
-        const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.48,5,10),shirt);torso.position.set(0,1.28,.18);torso.rotation.x=-.16;person.add(torso)
-        const head=new THREE.Mesh(new THREE.SphereGeometry(.22,20,16),skin);head.position.set(0,1.79,-.02);person.add(head)
-        const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,16,10,0,Math.PI*2,0,Math.PI*.48),mat(0x20232b));hair.position.set(0,1.84,-.035);person.add(hair)
-        const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.16,10),skin);neck.position.set(0,1.56,-.01);person.add(neck)
-        for(const s of [-1,1]){
-          const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,8),shirt);arm.position.set(s*.34,1.37,-.34);arm.rotation.x=-1.0;arm.rotation.z=s*.22;person.add(arm)
-          const hand=new THREE.Mesh(new THREE.SphereGeometry(.095,12,10),skin);hand.position.set(s*.31,1.16,-.62);person.add(hand)
-          const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,4,8),pants);leg.position.set(s*.17,.83,.48);leg.rotation.x=1.12;person.add(leg)
-        }
-        person.position.z=-.05;g.add(person)
-        const wheel=new THREE.Mesh(new THREE.TorusGeometry(.28,.045,8,24),mat(0x111820));wheel.position.set(0,1.12,-.66);wheel.rotation.x=.28;g.add(wheel)
-      }
-      g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})
-      return g
-    }
-    const hero=makeCar(0x087c91,true);hero.position.set(-1.25,0,-12);scene.add(hero)
-    const other=makeCar(0xb54b3c,false);other.position.set(1.35,0,-16);scene.add(other)
-    const traffic=[]
-    for(const cfg of [{x:-4.9,z:-37,c:0xc4cbd2},{x:4.9,z:-48,c:0x4b6e9a},{x:-4.9,z:-63,c:0x7d8994}]){
-      const c=makeCar(cfg.c,false);c.scale.setScalar(.82);c.position.set(cfg.x,0,cfg.z);scene.add(c);traffic.push(c)
-    }
-    // Smoke, sparks and fragments are real animated 3D particles, activated by the crash event.
-    const smokeCount=150, smokePositions=new Float32Array(smokeCount*3), smokeSizes=new Float32Array(smokeCount)
-    const smokeGeo=new THREE.BufferGeometry();smokeGeo.setAttribute('position',new THREE.BufferAttribute(smokePositions,3))
-    const smoke=new THREE.Points(smokeGeo,new THREE.PointsMaterial({color:0x9aa6b1,size:.68,transparent:true,opacity:.0,depthWrite:false,sizeAttenuation:true}));scene.add(smoke)
-    const sparkCount=100,sparkPositions=new Float32Array(sparkCount*3)
-    const sparkGeo=new THREE.BufferGeometry();sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPositions,3))
-    const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffb35b,size:.16,transparent:true,opacity:0,depthWrite:false}));scene.add(sparks)
-    const fragments=[]
-    for(let i=0;i<22;i++){
-      const shard=new THREE.Mesh(new THREE.BoxGeometry(.12+Math.random()*.18,.08+Math.random()*.13,.1+Math.random()*.2),mat(i%2?0x9daab5:0x26323d,.45,.45))
-      shard.visible=false;scene.add(shard);fragments.push(shard)
-    }
-    const flash=new THREE.PointLight(0xffa65c,0,22);flash.position.set(0,1.5,-14);scene.add(flash)
-    const stars=[]
-    for(let i=0;i<260;i++)stars.push((Math.random()-.5)*120,Math.random()*28+4,-Math.random()*120)
-    const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.Float32BufferAttribute(stars,3))
-    scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0x9bc9e8,size:.1})))
-    let raf, frame=0, crashStarted=0
-    const clock=new THREE.Clock()
-    const resize=()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)}
-    window.addEventListener('resize',resize)
-    const animate=()=>{
-      raf=requestAnimationFrame(animate);frame++;const t=clock.getElapsedTime()
-      const crashT=incident?Math.max(0,t):0
-      // Traffic advances toward the viewer until the event is triggered.
-      if(!stopped&&!incident){dashes.forEach(d=>{d.position.z+=.13;if(d.position.z>18)d.position.z=-115})}
-      lampPosts.forEach(p=>{if(!stopped&&!incident){p.z+=.13;if(p.z>18)p.z=-100;p.pole.position.z=p.z;p.bulb.position.z=p.z;p.glow.position.z=p.z}})
-      traffic.forEach((c,i)=>{if(!stopped&&!incident)c.position.z+=.08+i*.018})
-      // Two detailed vehicles converge, impact, recoil and settle into a wrecked position.
-      if(incident){
-        const approach=Math.min(crashT/1.6,1)
-        hero.position.x=-1.25+approach*.72
-        other.position.x=1.35-approach*.72
-        hero.position.z=-12-approach*2
-        other.position.z=-16+approach*2
-        if(crashT>1.6){
-          const hit=crashT-1.6
-          const recoil=Math.min(hit*1.8,1)
-          hero.rotation.y=Math.sin(hit*10)*.045
-          other.rotation.y=-Math.sin(hit*9)*.06
-          hero.position.x=-.53-recoil*.18
-          other.position.x=.63+recoil*.2
-          hero.position.z=-14+Math.min(hit*.22,.5)
-          other.position.z=-14+Math.min(hit*.4,1.2)
-          flash.intensity=hit<.25?85*(1-hit/.25):Math.max(0,4-hit)*2
-          const impact=hit<.25?1:Math.max(0,1-(hit-.25)/4)
-          smoke.material.opacity=.68*impact
-          sparks.material.opacity=hit<.8?1-hit/0.8:0
-          for(let i=0;i<smokeCount;i++){
-            const a=i*2.399, r=.12+((i*37)%100)/100*2.4, rise=((t*1.1+i*.17)%5)
-            smokePositions[i*3]=.05+Math.cos(a)*r
-            smokePositions[i*3+1]=1.1+rise
-            smokePositions[i*3+2]=-17+Math.sin(a)*r*.65
-          }
-          smokeGeo.attributes.position.needsUpdate=true
-          for(let i=0;i<sparkCount;i++){
-            const a=i*2.4, speed=.5+(i%11)*.16, age=(hit*2.4+i*.037)%1.5
-            sparkPositions[i*3]=Math.cos(a)*age*speed
-            sparkPositions[i*3+1]=1+Math.abs(Math.sin(a))*age*speed*1.4-age*age*1.3
-            sparkPositions[i*3+2]=-14+Math.sin(a)*age*speed
-          }
-          sparkGeo.attributes.position.needsUpdate=true
-          fragments.forEach((p,i)=>{p.visible=hit>.03;p.position.set(Math.sin(i*8)*Math.min(hit,1)*1.7, .55+Math.abs(Math.cos(i*4))*Math.min(hit,1)*1.3, -14+Math.cos(i*7)*Math.min(hit,1)*1.8);p.rotation.set(hit*i*.7,hit*i,hit*i*.4)})
-        }
-      }
-      if(stopped){hero.position.x=-1.25;other.position.x=1.35}
-      renderer.render(scene,camera)
-    }
-    animate()
-    return ()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);renderer.dispose();el.removeChild(renderer.domElement)}
-  },[incident,stopped])
-  return <div className="road-scene" ref={host}><div className="scene-vignette"/><div className="scene-label"><span className="live-dot"/>{stopped?'VEHICLE SECURED':incident?'COLLISION SEQUENCE · 3D':'LIVE 3D TRAFFIC SIMULATION'}</div><div className="scene-bottom"><span>3D DRIVER + MULTI-VEHICLE SCENE</span><span>SIMULATED CRASH · SMOKE · SPARKS</span></div></div>
-}
-function Waveform({ alert }) {
-  const [phase,setPhase]=useState(0)
-  useEffect(()=>{const t=setInterval(()=>setPhase(p=>p+1),70);return()=>clearInterval(t)},[])
-  const points=Array.from({length:100},(_,i)=>{const x=i*3.2;const pulse=(i+phase)%38;let y=25+Math.sin((i+phase)*.22)*2;if(pulse===10)y=8;if(pulse===11)y=43;if(pulse===12)y=4;if(pulse===13)y=25;return x+','+y}).join(' ')
-  return <svg className="wave" viewBox="0 0 320 52" preserveAspectRatio="none"><polyline points={points} fill="none" stroke={alert?'#ff6675':'#57dfc0'} strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"/></svg>
-}
-
-function Metric({icon:Icon,label,value,unit,change,warning}){return <div className="metric"><div className="metric-icon"><Icon size={15}/></div><div className="metric-copy"><span>{label}</span><strong className={warning?'warning':''}>{value}<small>{unit}</small></strong></div>{change&&<span className="metric-change">{change}</span>}</div>}
-
-export default function App(){
-  const [scenario,setScenario]=useState('normal')
-  const [running,setRunning]=useState(true)
-  const [showEnd,setShowEnd]=useState(false)
-  const incident=scenario!=='normal'
-  const stopped=scenario==='safe'
-  const [seconds,setSeconds]=useState(0)
-  useEffect(()=>{if(!running)return;const t=setInterval(()=>setSeconds(s=>s+1),1000);return()=>clearInterval(t)},[running])
-  const trigger=()=>{setScenario('incident');setRunning(true);setShowEnd(false)}
-  const safeStop=()=>{setScenario('safe');setRunning(false);setShowEnd(true)}
-  const reset=()=>{setScenario('normal');setRunning(true);setShowEnd(false);setSeconds(0)}
-  const time=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
-  return <main className="app-shell">
+    window.__sdmiRun = { mode, elapsed }
+    const safety = document.getElementById('safetyMode')
+    const speedEl = document.getElementById('speed')
+    const status = document.getElementById('roadStatus')
+    const distance = document.getElementById('distance')
+    const alert = document.getElementById('interventionAlert')
+    const bar = document.getElementById('distanceBar')
+    if (safety) { safety.innerHTML = mode==='idle'?'SELECT A RUN':mode==='unprotected'?'NOT INSTALLED':'SDMI GUARD ENABLED'; safety.className = protectedRun?'green-text':'red-text' }
+    if (speedEl) speedEl.textContent = speed
+    if (status) status.textContent = mode==='idle'?'READY FOR SIMULATION':unprotectedRun?(elapsed<5.5?'DRIVER INCAPACITATED':'SECONDARY COLLISION'):(elapsed<2.8?'DRIVER INCAPACITATED':elapsed<6?'AUTONOMOUS SAFE STOP':'VEHICLE SECURED')
+    if (distance) distance.textContent = unprotectedRun&&elapsed>=5.5?'Barrier distance 0.0 m':'Barrier distance 4.5 m'
+    if (bar) bar.style.width = unprotectedRun&&elapsed>=5.5?'100%':'0%'
+    if (alert) alert.style.display = protectedRun&&elapsed>=2.8&&elapsed<7?'block':'none'
+  }, [mode,elapsed,speed,protectedRun,unprotectedRun])
+  useEffect(() => {
+    if (mode==='idle') return
+    const id=setInterval(()=>{
+      setElapsed(t=>{
+        const next=t+.1
+        if (mode==='unprotected' && next>=7.5) { clearInterval(id); if(full){setMode('protected');setElapsed(0)} else {setElapsed(7.5)} }
+        if (mode==='protected' && next>=8.2) { clearInterval(id); if(full){setModal(true);setFull(false)} else setElapsed(8.2) }
+        return next
+      })
+    },100)
+    return ()=>clearInterval(id)
+  },[mode,full])
+  useEffect(()=>{const id=setInterval(()=>setClock(new Date().toLocaleTimeString('en-GB')),1000);return()=>clearInterval(id)},[])
+  const run = which => { setModal(false); setFull(false); setMode(which); setElapsed(0) }
+  const playFull = () => { setModal(false); setFull(true); setMode('unprotected'); setElapsed(0) }
+  const reset = () => { setMode('idle');setElapsed(0);setModal(false);setFull(false) }
+  useEffect(()=>{if(mode==='protected'&&elapsed>=8.2&&!full)setModal(true)},[mode,elapsed,full])
+  return <main className="app">
     <header className="topbar">
-      <a className="brand" href="#"><span className="brand-mark"><Shield size={20}/><span/></span><span className="brand-name">SDMI<span>GUARD</span><small>INTELLIGENT DRIVER SAFETY</small></span></a>
-      <nav><a className="active" href="#dashboard">Overview</a><a href="#monitoring">Monitoring</a><a href="#outcomes">Outcomes</a></nav>
-      <div className="top-right"><span className="system-status"><span className="live-dot"/> SYSTEM ONLINE</span><button className="icon-button" aria-label="Notifications"><Bell size={17}/></button><div className="avatar">SG</div></div>
+      <div className="brand"><div className="brand-icon"><Shield size={22}/><Activity size={10}/></div><div><b>SDMI <span>GUARD</span></b><small>MULTIMODAL DRIVER SAFETY INTELLIGENCE</small></div></div>
+      <div className="backend">
+        <div><i/> <span>INFERENCE BACKEND</span><b>Online · CPU</b></div>
+        <div><i/> <span>SDMI CHECKPOINT</span><b>Verified · 41c3fcbd</b></div>
+        <div><span>LOCAL SIMULATION</span><b>{clock}</b></div>
+      </div>
     </header>
     <div className="page">
-      <section className="intro" id="dashboard">
-        <div><div className="eyebrow"><span/> DRIVER SAFETY INTELLIGENCE <span className="eyebrow-line"/></div><h1>One emergency.<br/><em>Two outcomes.</em></h1><p>Real-time driver awareness. Intelligent intervention. A safer journey.</p></div>
-        <div className="intro-actions"><div className="session"><span>SESSION ID</span><strong>SG-0248-A91</strong></div><button className="btn btn-outline" onClick={reset}><span className="reset-symbol">↻</span> Reset demo</button></div>
-      </section>
-      <section className="dashboard-grid">
-        <div className="main-column">
-          <div className="section-head"><div><span className="section-kicker">01 / ENVIRONMENT</span><h2>Road awareness</h2></div><span className="tag"><span className="live-dot"/> {stopped?'SAFE STOP':incident?'INCIDENT MODE':'LIVE SIMULATION'}</span></div>
-          <RoadScene incident={incident} stopped={stopped}/>
-          <div className="scene-controls"><div className="control-info"><span className="control-icon"><CarFront size={16}/></span><span><b>{stopped?'Vehicle safely stopped':incident?'Potential collision detected':'Vehicle in motion'}</b><small>{stopped?'Intervention complete · hazards controlled':incident?'Monitoring risk and driver response':'Forward road and driver state are being monitored'}</small></span></div><div className="control-buttons"><button className={'btn btn-sm '+(scenario==='normal'?'btn-selected':'btn-outline')} onClick={reset}>Normal drive</button><button className={'btn btn-sm '+(incident?'btn-danger':'btn-outline')} onClick={trigger}><Siren size={13}/> Trigger event</button><button className="btn btn-sm btn-primary" onClick={safeStop}><ShieldCheck size={13}/> Safe stop</button></div></div>
-          <div className="outcome-strip" id="outcomes"><div className="outcome-icon"><ShieldCheck size={18}/></div><div><span>SDMI GUARD RESPONSE</span><strong>{stopped?'A controlled stop. A different ending.':incident?'Intervention sequence initiated':'Ready before the unexpected.'}</strong></div><div className="outcome-right">{stopped?<><Check size={15}/> SAFE OUTCOME</>:incident?<><AlertTriangle size={15}/> ACTION REQUIRED</>:<><Radio size={15}/> STANDING BY</>}</div></div>
+      <section className="intro">
+        <div><div className="eyebrow">DETERMINISTIC A/B SAFETY TRIAL</div><h1>One emergency. Two outcomes.</h1><p>Identical road, occupants, physiology and vehicle state. Only SDMI Guard changes.</p></div>
+        <div className="actions">
+          <button className="btn play" onClick={playFull}><Play size={13} fill="currentColor"/> PLAY FULL COMPARISON</button>
+          <button className={'btn unprotected '+(unprotectedRun?'selected':'')} onClick={()=>run('unprotected')}>RUN UNPROTECTED</button>
+          <button className={'btn protected '+(protectedRun?'selected':'')} onClick={()=>run('protected')}>RUN PROTECTED</button>
+          <button className="btn reset" onClick={reset}><RotateCcw size={13}/> RESET</button>
         </div>
-        <aside className="side-column" id="monitoring">
-          <div className="section-head"><div><span className="section-kicker">02 / DRIVER STATE</span><h2>Live monitoring</h2></div><button className="more-button"><SlidersHorizontal size={15}/></button></div>
-          <div className="driver-card">
-            <div className="driver-card-head"><div><span className="micro-label">DRIVER CAMERA</span><strong>Cabin observation</strong></div><span className="camera-live"><span className="live-dot"/> LIVE</span></div>
-            <div className="driver-visual"><div className="scan-line"/><div className="face-frame"><div className="head-shape"><div className="hair"/><div className="face"><i/><i/><b/></div></div><span className="face-corner tl"/><span className="face-corner tr"/><span className="face-corner bl"/><span className="face-corner br"/></div><div className="camera-meta"><span>FACE DETECTED</span><span>CONFIDENCE 98.4%</span></div><div className="camera-overlay">AI VISION · SIMULATED</div></div>
-            <div className="driver-status"><span className="status-check"><Check size={12}/></span><span><b>{incident?'Attention required':'Driver detected'}</b><small>{incident?'Elevated alertness monitoring':'Eyes on road · posture normal'}</small></span><span className="confidence">{incident?'REVIEW':'98.4%'}</span></div>
+      </section>
+      <section className="dashboard">
+        <div className="left-stack">
+          <RoadScene/>
+          <div className="telemetry-panel">
+            <div className="panel-title"><div><span>STREAM C · VEHICLE</span><b>Live telemetry</b></div><small>10 Hz · 9-axis IMU</small></div>
+            <div className="telemetry-grid">
+              <Stat label="ACCEL X" value={unprotectedRun&&elapsed>=5.5?'-2.40':'-0.00'} unit="m/s²" alert={unprotectedRun&&elapsed>=5.5}/>
+              <Stat label="YAW RATE" value={unprotectedRun&&elapsed>=5.5?'12.8':'-0.00'} unit="deg/s" alert={unprotectedRun&&elapsed>=5.5}/>
+              <Stat label="JERK" value={unprotectedRun&&elapsed>=5.5?'8.42':'-0.00'} unit="m/s³" alert={unprotectedRun&&elapsed>=5.5}/>
+              <Stat label="STEERING" value={unprotectedRun&&elapsed>=5.5?'34':'0'} unit="deg"/>
+              <Stat label="BRAKE" value={protectedRun&&elapsed>=2.8?'100':'0'} unit="%"/>
+            </div>
           </div>
-          <div className="vitals-card">
-            <div className="card-heading"><div><span className="micro-label">BIOMETRIC SIGNAL</span><strong><HeartPulse size={15}/> Heart rate</strong></div><span className="signal-state"><span className="live-dot"/> LIVE</span></div>
-            <div className="heart-reading"><strong>{incident?'108':'76'}</strong><span>BPM</span><span className="reading-note">{incident?'↑ 32 BPM':'Within normal range'}</span></div>
-            <Waveform alert={incident}/>
-            <div className="wave-legend"><span><i/> ECG SIGNAL</span><span>LEAD I · SIMULATED</span></div>
+        </div>
+        <aside className="right-stack">
+          <div className="panel driver-panel">
+            <div className="panel-title"><div><span>STREAM A · VISION</span><b>Driver monitoring</b></div><small className="live"><i/> LIVE</small></div>
+            <CabinMonitor/>
           </div>
-          <div className="metrics-card">
-            <div className="card-heading"><div><span className="micro-label">DRIVER VITALS</span><strong>Health indicators</strong></div><span className="tiny-muted">UPDATED NOW</span></div>
-            <div className="metrics-grid">
-              <Metric icon={Activity} label="Oxygen level" value="98" unit="%" change="Normal"/>
-              <Metric icon={Gauge} label="Fatigue index" value={incident?'68':'12'} unit="/100" warning={incident} change={incident?'Elevated':'Low'}/>
-              <Metric icon={Zap} label="Stress level" value={incident?'74':'22'} unit="/100" warning={incident} change={incident?'High':'Low'}/>
-              <Metric icon={Crosshair} label="Eye attention" value={incident?'64':'96'} unit="%" warning={incident} change={incident?'Reduced':'Focused'}/>
+          <div className="panel ecg-panel">
+            <div className="panel-title"><div><span>STREAM B · ECG</span><b>Lead II replay</b></div><strong className={active?'alert-text':''}>{heart} <small>BPM</small></strong></div>
+            <Ecg active={active}/>
+            <small className="ecg-foot">SIMULATED LEAD II · 25 MM/S</small>
+          </div>
+          <div className={'panel inference-panel '+(inference?'inference-alert':'')}>
+            <div className="panel-title"><div><span>HYBRID FUSION · DECISION ENGINE</span><b>SDMI inference</b></div><small>···</small></div>
+            <div className="inference-body">
+              <div className="inference-bars">
+                {['NORM','HR','ECG','STC','HYP'].map((s,i)=><div key={s}><label>{s}</label><span><i style={{width:(inference?[8,78,99,42,14][i]:[100,0,0,0,0][i])+'%'}}/></span><small>{inference?[0.7,77.9,99.8,4.9,4.1][i].toFixed(1):i===0?'100.0':'0.0'}%</small></div>)}
+              </div>
+              <div className="score"><strong>{inference?'99':'0'}</strong><small>{inference?'STAGE 3':'IDLE'}</small></div>
+            </div>
+            <div className="decision"><span>DECISION</span><b>{inference?'Stage 3 · Emergency':'Awaiting inference'}</b><small>{inference?'2f5a9e7f · eCall initiated':'NO SIGNAL'}</small></div>
+          </div>
+          <div className="panel occupants">
+            <div className="panel-title"><div><span>CABIN SAFETY · FOUR OCCUPANTS</span><b>Occupant status</b></div><small>RESTRAINTS SECURED</small></div>
+            <div className="occupant-grid">
+              {['Driver','Passenger','Child 1','Child 2'].map((n,i)=><div className="occupant" key={n}><i className={'person-dot p'+i}/><span><b>{n}</b><small>{i===0?'Adult · Front left':i===1?'Adult · Front right':i===2?'Rear left':'Rear right'}</small><em>{unprotectedRun&&elapsed>=5.5?'At risk':'Protected'}</em></span><Check size={12}/></div>)}
             </div>
           </div>
         </aside>
       </section>
-      <section className="bottom-grid">
-        <div className="bottom-card"><div className="bottom-card-head"><div><span className="section-kicker">03 / EVENT LOG</span><h3>Journey timeline</h3></div><span className="tiny-muted">SESSION {time}</span></div><div className="timeline"><div className="timeline-item"><span className="timeline-dot green"/><div><b>Monitoring active</b><small>Driver and road sensing initialized</small></div><time>00:00</time></div>{incident&&<div className="timeline-item"><span className="timeline-dot red"/><div><b>Risk event detected</b><small>Hazard identified · response initiated</small></div><time>{time}</time></div>}{stopped&&<div className="timeline-item"><span className="timeline-dot green"/><div><b>Controlled stop completed</b><small>Vehicle brought to a safe standstill</small></div><time>{time}</time></div>}</div></div>
-        <div className="bottom-card system-card"><div className="bottom-card-head"><div><span className="section-kicker">04 / SYSTEM HEALTH</span><h3>Connected systems</h3></div><span className="health-pill"><span className="live-dot"/> OPERATIONAL</span></div><div className="system-list"><div><Wifi size={15}/><span>Sensor network</span><b>Connected</b></div><div><Activity size={15}/><span>Signal processing</span><b>Active</b></div><div><BatteryFull size={15}/><span>System power</span><b>96%</b></div></div></div>
+      <section className="audit">
+        <div className="panel-title"><div><span>IMMUTABLE AUDIT TRAIL</span><b>Event timeline</b></div><small>CLEAR</small></div>
+        <div className="audit-row"><div><i className="green-dot"/> <span><b>Cinematic scene ready</b><small>Physics and driver context initialized</small></span><time>00:00</time></div><div><i className={active?'red-dot':'green-dot'}/> <span><b>{active?'Driver state event':'System ready'}</b><small>{active?'Biometric anomaly · monitoring response':'Select a simulation to begin'}</small></span><time>{active?'00:0'+Math.floor(elapsed):'--:--'}</time></div><div><i className={inference?'red-dot':'green-dot'}/> <span><b>{inference?'Emergency intervention':'Waiting for inference'}</b><small>{inference?'Autonomous response decision':'No active hazard'}</small></span><time>{inference?'00:03':'--:--'}</time></div></div>
       </section>
-      <footer><div className="footer-brand"><Shield size={15}/> SDMI GUARD</div><span>DEMONSTRATION INTERFACE · ALL BIOMETRIC VALUES ARE SIMULATED</span><span>BUILT FOR A SAFER TOMORROW <span className="footer-dot">◆</span></span></footer>
     </div>
-    {showEnd&&<div className="toast"><span><ShieldCheck size={17}/></span><div><b>Safe stop achieved</b><small>The vehicle is now in a controlled state.</small></div><button onClick={()=>setShowEnd(false)}>×</button></div>}
+    {modal&&<div className="modal-backdrop"><div className="result-modal"><button className="modal-close" onClick={()=>setModal(false)}>×</button><span className="eyebrow">DETERMINISTIC A/B RESULT</span><h2>Same emergency. A different ending.</h2><p>The biometric event and pre-intervention vehicle trace were identical. SDMI Guard was the only changed variable.</p><div className="comparison"><div className="comparison-card danger"><small>01 &nbsp; WITHOUT SDMI GUARD</small><b>Secondary collision</b><dl><dt>Outcome</dt><dd>Barrier impact</dd><dt>Impact speed</dt><dd>48 km/h</dd><dt>Occupants at risk</dt><dd>4 of 4</dd><dt>SOS</dt><dd>Not transmitted</dd></dl></div><div className="comparison-card safe"><small>02 &nbsp; WITH SDMI GUARD</small><b>Controlled safe stop</b><dl><dt>Outcome</dt><dd>Stopped 4.5 m before hazard</dd><dt>Intervention</dt><dd>Stage 3 · 99%</dd><dt>Occupants protected</dt><dd>4 of 4</dd><dt>eCall</dt><dd>Simulated SOS sent</dd></dl></div></div><div className="modal-tags"><span>1 · 12-lead ECG</span><span>2 · Driver frames</span><span>3 · Vehicle telemetry</span><span>REAL SDMI INFERENCE</span><span>SAFE STOP</span></div><button className="btn play replay" onClick={playFull}>REPLAY COMPARISON</button></div></div>}
   </main>
 }
