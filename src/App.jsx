@@ -177,9 +177,9 @@ function buildRoadScene(host, isMonitor = false) {
     const run = window.__sdmiRun || { mode:'idle', elapsed:0 }
     const e = run.elapsed || 0
     if (!isMonitor) {
-      const moving = run.mode === 'idle' || (run.mode === 'unprotected' && e < 5.5) || (run.mode === 'protected' && e < 6.5)
+      const moving = run.mode === 'idle' || (run.mode === 'unprotected' && e < 5.5) || (run.mode === 'protected' && e < 11.2)
       if (moving) {
-        const speed = run.mode === 'protected' ? Math.max(0,1-e/6.5) : 1
+        const speed = run.mode === 'protected' ? Math.max(0,1-Math.max(0,e-6.8)/4.2) : 1
         dashes.forEach(d => { d.position.z += dt * (moving ? 10*speed : 0); if (d.position.z > 18) d.position.z = -145 })
         lamps.forEach(p => { p.z += dt*10*speed; if(p.z>20)p.z=-130; p.pole.position.z=p.z; p.arm.position.z=p.z; p.bulb.position.z=p.z; p.light.position.z=p.z })
         blocks.forEach(b => { b.position.z += dt*10*speed; if(b.position.z>18)b.position.z=-145 })
@@ -272,7 +272,7 @@ export default function App() {
   const active = mode !== 'idle'
   const protectedRun = mode === 'protected'
   const unprotectedRun = mode === 'unprotected'
-  const speed = mode === 'idle' ? 0 : unprotectedRun ? (elapsed<5.5?48:0) : elapsed<6.8?48:elapsed<7.4?35:elapsed<7.9?22:elapsed<8.2?10:0
+  const speed = mode === 'idle' ? 0 : unprotectedRun ? (elapsed<5.5?48:0) : elapsed<7?48:elapsed<8?35:elapsed<9?22:elapsed<10?10:0
   const heart = mode === 'idle' ? 72 : elapsed<2 ? 72 : unprotectedRun ? 121 : 117
   const inference = protectedRun && elapsed>=2.8
   useEffect(() => {
@@ -288,7 +288,7 @@ export default function App() {
     if (status) status.textContent = mode==='idle'?'READY FOR SIMULATION':unprotectedRun?(elapsed<5.5?'DRIVER INCAPACITATED':'SECONDARY COLLISION'):(elapsed<2.8?'DRIVER INCAPACITATED':elapsed<6?'AUTONOMOUS SAFE STOP':'VEHICLE SECURED')
     if (distance) distance.textContent = unprotectedRun&&elapsed>=5.5?'Barrier distance 0.0 m':'Barrier distance 4.5 m'
     if (bar) bar.style.width = unprotectedRun&&elapsed>=5.5?'100%':'0%'
-    if (alert) alert.style.display = protectedRun&&elapsed>=6.8&&elapsed<7?'block':'none'
+    if (alert) alert.style.display = protectedRun&&elapsed>=7&&elapsed<7?'block':'none'
   }, [mode,elapsed,speed,protectedRun,unprotectedRun])
   useEffect(() => {
     if (mode==='idle') return
@@ -296,7 +296,7 @@ export default function App() {
       setElapsed(t=>{
         const next=t+.1
         if (mode==='unprotected' && next>=7.5) { clearInterval(id); if(full){setMode('protected');setElapsed(0)} else {setElapsed(7.5)} }
-        if (mode==='protected' && next>=8.2) { clearInterval(id); if(full){setModal(true);setFull(false)} else setElapsed(8.2) }
+        if (mode==='protected' && next>=11.2) { clearInterval(id); if(full){setModal(true);setFull(false)} else setElapsed(8.2) }
         return next
       })
     },100)
@@ -306,7 +306,7 @@ export default function App() {
   const run = which => { setModal(false); setFull(false); setMode(which); setElapsed(0) }
   const playFull = () => { setModal(false); setFull(true); setMode('unprotected'); setElapsed(0) }
   const reset = () => { setMode('idle');setElapsed(0);setModal(false);setFull(false) }
-  useEffect(()=>{if(mode==='protected'&&elapsed>=8.2&&!full)setModal(true)},[mode,elapsed,full])
+  useEffect(()=>{if(mode==='protected'&&elapsed>=11.2&&!full)setModal(true)},[mode,elapsed,full])
   return <main className="app">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Shield size={22}/><Activity size={10}/></div><div><b>SDMI <span>GUARD</span></b><small>MULTIMODAL DRIVER SAFETY INTELLIGENCE</small></div></div>
@@ -336,7 +336,7 @@ export default function App() {
               <Stat label="YAW RATE" value={unprotectedRun&&elapsed>=5.5?'12.8':'-0.00'} unit="deg/s" alert={unprotectedRun&&elapsed>=5.5}/>
               <Stat label="JERK" value={unprotectedRun&&elapsed>=5.5?'8.42':'-0.00'} unit="m/s³" alert={unprotectedRun&&elapsed>=5.5}/>
               <Stat label="STEERING" value={unprotectedRun&&elapsed>=5.5?'34':'0'} unit="deg"/>
-              <Stat label="BRAKE" value={protectedRun&&elapsed>=6.8?'100':'0'} unit="%"/>
+              <Stat label="BRAKE" value={protectedRun&&elapsed>=7?'100':'0'} unit="%"/>
             </div>
           </div>
         </div>
